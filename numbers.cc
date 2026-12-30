@@ -15,6 +15,17 @@
 #include "ns3/flow-monitor-module.h"
 #include "ns3/netanim-module.h"
 
+// its only adhoc, one ap and one or so sta, need to check if i could just have a router 
+//instead of a node? and if i could generate traffic for the other nodes, and if i could easily 
+//focus on one node based on adrs, to monitor it on every of those analyse stuff (flowmonitor...)
+
+// also should the monitored sta have trafic thats specific or just be a client in server 
+//client? maybe ig, check some complex vids or idk
+
+
+
+
+
 
 // Default Network Topology
 //
