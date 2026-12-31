@@ -24,6 +24,19 @@
 
 
 
+//day2: added the loop to have active crowd, output files are nwifi variable
+//althought its an artificial scenario not much complexity,
+//maybe imagine a network or use the home network as an example
+//phones, lans, a router is ap, but also have a wifi amplifier, does bluetooth affect the wifi here?
+//prof said he want the effect of mult nodes on the network metrics of the main node being moderated, does the type of the other networks connected to the ap matter?
+
+
+//next lets try to pull the results and make graphs, then we could do another network type or idk
+//before that check the netanim position of the nodes rq, sta1 should have a perma position kinda
+
+
+
+
 
 
 
@@ -52,15 +65,16 @@ main(int argc, char* argv[])
     cmd.AddValue("nWifi", "Number of wifi STA devices", nWifi);
     cmd.AddValue("verbose", "Tell echo applications to log if true", verbose);
     cmd.AddValue("tracing", "Enable pcap tracing", tracing);
-
     cmd.Parse(argc, argv);
 
-    // The underlying restriction of 18 is due to the grid position
+    std::string filePrefix = "hw1-numbers-" + std::to_string(nWifi);
+
+    // The underlying restriction of 18 is due to the grid position. we changed it to 50,
     // allocator's configuration; the grid layout will exceed the
     // bounding box if more than 18 nodes are provided.
-    if (nWifi > 18 or nWifi == 0) 
+    if (nWifi > 50 or nWifi == 0) 
     {
-        std::cout << "nWifi should be between 1 and 18; otherwise grid layout exceeds the bounding box"
+        std::cout << "nWifi should be between 1 and 50; otherwise grid layout exceeds the bounding box"
                   << std::endl;
         return 1;
     }
@@ -105,6 +119,8 @@ main(int argc, char* argv[])
     mac.SetType("ns3::ApWifiMac", "Ssid", SsidValue(ssid));
     apDevices = wifi.Install(phy, mac, wifiApNode);
 
+
+//mobility and positioning--------------------------------------------------
     MobilityHelper mobility;
 
     mobility.SetPositionAllocator("ns3::GridPositionAllocator",
@@ -132,7 +148,10 @@ main(int argc, char* argv[])
     mobility.SetMobilityModel("ns3::ConstantPositionMobilityModel");
     mobility.Install(wifiApNode);
 
-    AnimationInterface anim("numbers-netanim.xml");
+
+
+//netanim------------------------------------------------------------
+    AnimationInterface anim(filePrefix + "-netanim.xml");
     // anim.SetConstantPosition(wifiStaNodes.Get(0), 40.0, 40.0);
     // anim.SetConstantPosition(wifiStaNodes.Get(1), 40.0, 30.0);
     // anim.SetConstantPosition(wifiStaNodes.Get(2), 30.0, 50.0);
@@ -162,7 +181,8 @@ main(int argc, char* argv[])
 
     apInterfaces = address.Assign(apDevices);
     staInterfaces = address.Assign(staDevices);
-    
+
+    Ipv4Address sta1Address = staInterfaces.GetAddress(0);
 
     //server and client-------------------------------------------
 
@@ -173,13 +193,21 @@ main(int argc, char* argv[])
     serverApps.Stop(Seconds(10));
 
     UdpEchoClientHelper echoClient(apInterfaces.GetAddress(0), 3456);
-    echoClient.SetAttribute("MaxPackets", UintegerValue(2));
-    echoClient.SetAttribute("Interval", TimeValue(Seconds(1)));
+    echoClient.SetAttribute("MaxPackets", UintegerValue(1000)); //1k is just a limit, the actual number of packets sent will depend on the interval and the simulation time
+    echoClient.SetAttribute("Interval", TimeValue(MilliSeconds(100)));
     echoClient.SetAttribute("PacketSize", UintegerValue(2048));
 
-    ApplicationContainer clientApps = echoClient.Install(wifiStaNodes.Get(0));
+
+    //currently each sta is a client (including sta1) and sends to server in a loop starting from sta1 to the last sta.
+    // however this is not a realistic scenario we need more complex traffic.
+    ApplicationContainer clientApps;
+    for (uint32_t i = 0; i < nWifi; i++)
+    {
+        clientApps.Add(echoClient.Install(wifiStaNodes.Get(i)));
+    }
+   
     clientApps.Start(Seconds(2));
-    clientApps.Stop(Seconds(10));
+    clientApps.Stop(Seconds(9));
 
 
 
@@ -188,7 +216,7 @@ main(int argc, char* argv[])
 
     
     AsciiTraceHelper ascii;
-    phy.EnableAsciiAll(ascii.CreateFileStream("numbers-wifi.tr"));
+    phy.EnableAsciiAll(ascii.CreateFileStream(filePrefix + ".tr"));
 
 
     Simulator::Stop(Seconds(10));
@@ -197,7 +225,8 @@ main(int argc, char* argv[])
     {
         phy.SetPcapDataLinkType(WifiPhyHelper::DLT_IEEE802_11_RADIO);
         //btw we use the helpers to enable pcap and tracing
-        phy.EnablePcap("numbers-wifi", apDevices.Get(0)); 
+        phy.EnablePcap(filePrefix + "-ap", apDevices.Get(0)); 
+        phy.EnablePcap(filePrefix + "-sta1", staDevices.Get(0));
     }
 
 
@@ -225,6 +254,13 @@ main(int argc, char* argv[])
         ++iter)
     {
         Ipv4FlowClassifier::FiveTuple t = classifier->FindFlow(iter->first);
+        //skips every flow that isnt sta1, delete the if statement if u want every flow id.
+        if (t.sourceAddress != sta1Address &&
+            t.destinationAddress != sta1Address)
+        {
+            continue;
+        }
+
         NS_LOG_UNCOND("\n----------Flow ID: " << iter->first);
         NS_LOG_UNCOND("Src Addr " << t.sourceAddress << " Dst Addr " << t.destinationAddress);
         NS_LOG_UNCOND("Sent Packets = "<< iter->second.txPackets);
@@ -252,6 +288,7 @@ main(int argc, char* argv[])
     NS_LOG_UNCOND("Total Flow Id = " << j);
 //end of the cmd stats here
 
+    monitor->SerializeToXmlFile(filePrefix + "-flowmon.xml", true, true);
 
     Simulator::Destroy();
     return 0;
