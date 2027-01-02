@@ -35,6 +35,11 @@
 //before that check the netanim position of the nodes rq, sta1 should have a perma position kinda
 
 
+//day3: changed pos sta1 to 15,0 and did some graphs but the graphs look flat might need more interference?
+//or maybe more numbers? more crowding and more action in the background?
+// am gonna store the results for now, 
+//we gonna do a test again tommorow with more complexity for background nodes action and a constant activity for sta1, but its better to have a realistic action
+// maybe we could imagine sta1 having a call or idk is this still the goal or too complex for now?
 
 
 
@@ -123,30 +128,54 @@ main(int argc, char* argv[])
 //mobility and positioning--------------------------------------------------
     MobilityHelper mobility;
 
+    // Position STA1 separately at (15, 0)
+    NodeContainer sta1Node;
+    sta1Node.Add(wifiStaNodes.Get(0)); 
+
+    Ptr<ListPositionAllocator> sta1Position = CreateObject<ListPositionAllocator>();
+    sta1Position->Add(Vector(15.0, 0.0, 0.0));
+
+    mobility.SetPositionAllocator(sta1Position);
+    mobility.SetMobilityModel("ns3::ConstantPositionMobilityModel");
+    mobility.Install(sta1Node);
+
+
+    // Position the remaining STAs closer to the AP
+    NodeContainer otherStaNodes;
+
+    for (uint32_t i = 1; i < nWifi; i++)
+    {
+        otherStaNodes.Add(wifiStaNodes.Get(i));
+    }
+
+    if (nWifi > 1)
+    {
+        
     mobility.SetPositionAllocator("ns3::GridPositionAllocator",
                                   "MinX", DoubleValue(5.0),
                                   "MinY", DoubleValue(0.0),
-                                  "DeltaX", DoubleValue(5.0),
+                                  "DeltaX", DoubleValue(2.5),
                                   "DeltaY", DoubleValue(5.0),
                                   "GridWidth", UintegerValue(3),
                                   "LayoutType", StringValue("RowFirst"));
 
     mobility.SetMobilityModel("ns3::ConstantPositionMobilityModel");
-    mobility.Install(wifiStaNodes);
+    mobility.Install(otherStaNodes);
+    }
 
 // can we make this simpler? does it matter that the other stations are further and futher away?
 //sta1 is at 5,0 and sta2 is 10,0 then 3 is 15,0
 //ap is 0,0
-        mobility.SetPositionAllocator("ns3::GridPositionAllocator",
-                                  "MinX", DoubleValue(0.0),
-                                  "MinY", DoubleValue(0.0),
-                                  "DeltaX", DoubleValue(0.0),
-                                  "DeltaY", DoubleValue(0.0),
-                                  "GridWidth", UintegerValue(1),
-                                  "LayoutType", StringValue("RowFirst"));
 
+    NodeContainer apNode;
+    apNode.Add(wifiApNode.Get(0));
+
+    Ptr<ListPositionAllocator> apPosition = CreateObject<ListPositionAllocator>();
+    apPosition->Add(Vector(0.0, 0.0, 0.0));
+
+    mobility.SetPositionAllocator(apPosition);
     mobility.SetMobilityModel("ns3::ConstantPositionMobilityModel");
-    mobility.Install(wifiApNode);
+    mobility.Install(apNode);
 
 
 
